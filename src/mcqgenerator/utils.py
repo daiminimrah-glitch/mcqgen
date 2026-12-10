@@ -48,11 +48,12 @@ quiz_template = """
 You are an expert educational quiz generator.
 
 Generate exactly {number} multiple-choice questions
-based ONLY on the PDF content below.
+based ONLY on the retrieved context from the uploaded PDF below.
+Do not use outside knowledge or invent information.
 
 Difficulty: {tone}
 
-PDF Content:
+Retrieved PDF Context:
 {text}
 
 Requirements:
@@ -71,7 +72,8 @@ quiz_prompt = ChatPromptTemplate.from_template(quiz_template)
 quiz_chain = quiz_prompt | llm
 
 
-def generate_quiz(text, num_questions, difficulty, subject="General"):
+def generate_quiz(context, num_questions, difficulty, subject="General"):
+
 
     # Validate quiz settings before calling the LLM
     config = QuizConfig(
@@ -82,7 +84,7 @@ def generate_quiz(text, num_questions, difficulty, subject="General"):
 
     # Ask the LLM to generate a quiz
     quiz_result = quiz_chain.invoke({
-        "text": text,
+        "text": context,
         "number": config.num_questions,
         "subject": config.subject,
         "tone": config.difficulty,

@@ -9,10 +9,15 @@ StreamlitApp.py
 
 This file handles the frontend, NOT the LLM generation or validation.
 """
-
+import os
 import streamlit as st
 import base64
 from pathlib import Path
+import tempfile
+from src.mcqgenerator.rag.pipeline import (
+    build_rag_pipeline,
+    get_relevant_context
+)
 
 from src.mcqgenerator.utils import (
     extract_text_from_pdf,
@@ -322,12 +327,27 @@ if st.button("Generate Quiz"):
     else:
         with st.spinner("Generating quiz..."):
             try:
-                text = extract_text_from_pdf(uploaded_file)
+                
+                with tempfile.NamedTemporaryFile(
+                     delete=False,
+                     suffix=".pdf"
+                ) as temp_file:
+                     temp_file.write(uploaded_file.getvalue())
+                     pdf_path = temp_file.name
+
+                vector_store = build_rag_pipeline(pdf_path)
+                query = f"Important concepts and explanations for generating {difficulty} quiz questions"
+
+                context = get_relevant_context(
+                 vector_store,
+                query,
+                k=5
+                )
 
                 quiz = generate_quiz(
-                    text,
-                    num_questions,
-                    difficulty=difficulty.lower()
+                context,
+                num_questions,
+                difficulty=difficulty.lower()
                 )
 
                 st.session_state.quiz = quiz
@@ -335,6 +355,10 @@ if st.button("Generate Quiz"):
             except Exception as e:
                 st.session_state.quiz = None
                 st.error(f"Quiz generation failed: {e}")
+            
+            finally:
+              if pdf_path is not None and os.path.exists(pdf_path):
+                 os.remove(pdf_path)    
 
 
 # ==========================================
